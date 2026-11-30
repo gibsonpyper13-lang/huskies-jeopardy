@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Huskies Jeopardy</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jeopardy">
+<meta name="theme-color" content="#06142b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600;700&display=swap">
+<style>
+/* Layout: top bar / 5x5 board filling the screen / scoreboard strip. Overlays cover the screen for clues. One dark gym-screen look on purpose. */
+:root{
+  --navy:#0b1f3f; --navy2:#122c57; --navy3:#1b3b70; --ink:#06142b; --used:#0a1730;
+  --lime:#c6f432; --white:#f4f7fb; --muted:#9fb0cc;
+  --red:#ff5a5a; --green:#3ddc84;
+  --display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ink);color:var(--white);font-family:var(--body);font-size:16px;
+  display:flex;flex-direction:column;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:8px;padding:.55em 1em;
+  background:var(--navy3);color:var(--white);touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.tile:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+button.lime{background:var(--lime);color:var(--ink);font-weight:700}
+button.ghost{background:transparent;border:1px solid var(--navy3)}
+button.on{background:var(--lime);color:var(--ink)}
+input,textarea,select{font:inherit;font-size:16px;background:var(--ink);color:var(--white);
+  border:1px solid var(--navy3);border-radius:6px;padding:.45em .55em}
+textarea{width:100%;min-height:3.2em;resize:vertical}
+.hidden{display:none!important}
+
+#top{flex:none;display:flex;align-items:center;gap:.5rem;background:var(--navy);border-bottom:3px solid var(--lime);flex-wrap:wrap;
+  padding-block:.55rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#title{font-family:var(--display);font-size:1.7rem;font-weight:800;letter-spacing:.04em;flex:1;min-width:10rem;outline:none;text-transform:uppercase;line-height:1.1}
+#title[contenteditable=true]{border-bottom:1px dashed var(--lime)}
+.pill{font-size:.75rem;padding:.35em .8em;border-radius:99px;font-weight:700;white-space:nowrap}
+#modeTag{background:var(--lime);color:var(--ink)}
+#sync{border:1px solid var(--navy3);color:var(--muted)}
+#sync.bad{border-color:var(--red);color:var(--red)}
+
+#boardWrap{flex:1;min-height:0;padding-block:.8rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:auto repeat(5,minmax(0,1fr));gap:.55rem;height:100%}
+.cat{background:var(--navy2);border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:.6rem .35rem;font-family:var(--display);font-weight:800;font-size:clamp(.95rem,2.2vw,2rem);line-height:1.05;
+  text-transform:uppercase;outline:none;min-height:3.2rem;overflow-wrap:anywhere}
+.cat[contenteditable=true]{border:1px dashed var(--lime)}
+.tile{background:var(--navy);border-radius:10px;display:flex;align-items:center;justify-content:center;
+  font-family:var(--display);font-size:clamp(1.6rem,5vw,4.4rem);font-weight:800;color:var(--lime);cursor:pointer;
+  position:relative;transition:transform .1s;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
+@media (hover:hover){.tile:hover{transform:scale(1.03);background:var(--navy2)}.tile.used:hover{transform:none;background:var(--used)}}
+.tile:active{background:var(--navy3)}
+.tile.used{color:transparent;background:var(--used);cursor:default}
+.tile .badges{position:absolute;top:5px;right:6px;left:6px;font-family:var(--body);font-size:.7rem;color:var(--muted);display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.tile .badges span{background:var(--ink);padding:3px 8px;border-radius:5px}
+.tile .badges span.warn{color:var(--red)}
+.tile.empty{color:var(--navy3)}
+
+#scores{flex:none;background:var(--navy);border-top:3px solid var(--lime);display:flex;gap:.55rem;align-items:stretch;overflow-x:auto;
+  padding-top:.55rem;padding-bottom:calc(.55rem + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.team{flex:1;min-width:140px;background:var(--navy2);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;padding:.35rem}
+.team .nm{font-weight:700;font-size:1.05rem;outline:none;text-align:center}
+.team .sc{font-family:var(--display);font-size:2.3rem;font-weight:800;color:var(--lime);line-height:1;font-variant-numeric:tabular-nums}
+.team .sc.neg{color:var(--red)}
+.team .adj{display:flex;gap:.3rem}
+.team .adj button{padding:.25em .7em;font-size:.9rem}
+#scoreCtl{display:flex;flex-direction:column;justify-content:center;gap:.3rem}
+
+.ov{position:fixed;inset:0;background:var(--ink);z-index:10;display:flex;flex-direction:column;
+  padding-top:calc(.9rem + env(safe-area-inset-top,0px));padding-bottom:calc(.9rem + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ovHead{display:flex;align-items:center;gap:1rem;font-family:var(--display);font-weight:800;font-size:1.5rem;text-transform:uppercase;flex-wrap:wrap}
+.ovHead .val{color:var(--lime)}
+.ovHead .sp{flex:1}
+.ovHead button{font-family:var(--body);font-size:1rem;text-transform:none}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.9rem;min-height:0}
+.stage video{max-width:100%;max-height:100%;flex:1;min-height:0;background:#000;border-radius:10px;width:100%}
+.stage img.pic{max-width:100%;max-height:100%;flex:1;min-height:0;width:100%;object-fit:contain;border-radius:10px}
+.clipBox img{width:100%;max-height:340px;object-fit:contain;background:#000;border-radius:8px;margin:.4rem 0}
+.clueText{font-size:clamp(1.4rem,3.4vw,3.2rem);font-weight:700;text-align:center;max-width:92%;line-height:1.2;text-wrap:balance}
+.stage.noVid .clueText{font-size:clamp(2rem,5vw,5rem)}
+.answer{font-family:var(--display);font-size:clamp(1.6rem,3.6vw,3.4rem);font-weight:800;color:var(--ink);background:var(--lime);
+  padding:.25em .9em;border-radius:12px;text-align:center;white-space:pre-line}
+.ctl{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;padding-top:.8rem}
+.ctl button{font-size:1.15rem;padding:.7em 1.3em}
+.award{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;padding-top:.6rem}
+.award .tm{background:var(--navy2);border-radius:10px;padding:.4rem .6rem;display:flex;align-items:center;gap:.4rem}
+.award .tm b{min-width:5rem;text-align:center}
+.award .ok{background:var(--green);color:var(--ink);font-weight:800;font-size:1.2rem}
+.award .no{background:var(--red);color:var(--ink);font-weight:800;font-size:1.2rem}
+.big{font-family:var(--display);font-size:clamp(3rem,11vw,9rem);font-weight:800;color:var(--lime);text-align:center;letter-spacing:.04em;line-height:1}
+.keys{color:var(--muted);font-size:.8rem;text-align:center;padding-top:.4rem}
+@media (hover:none){.keys{display:none}}
+.tapSound{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:1.3rem;z-index:2}
+
+#ed{position:fixed;inset:0;background:rgba(3,10,24,.88);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow:auto;
+  padding-top:calc(1.5rem + env(safe-area-inset-top,0px));padding-bottom:2rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#edBox{background:var(--navy);border:2px solid var(--lime);border-radius:14px;width:min(980px,100%);padding:1.1rem 1.2rem}
+#edBox h2{margin:.1rem 0 .8rem;font-family:var(--display);font-size:1.7rem;text-transform:uppercase}
+.row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
+.row label{color:var(--muted);font-size:.9rem}
+.clipBox{border:1px solid var(--navy3);border-radius:10px;padding:.8rem;margin:.8rem 0;background:var(--navy2)}
+.clipBox h3{margin:0 0 .4rem;font-size:1rem;color:var(--lime)}
+.clipBox video{width:100%;max-height:340px;background:#000;border-radius:8px;margin:.4rem 0}
+.clipBox select{flex:1;min-width:0;max-width:100%}
+.tset{display:flex;align-items:center;gap:.3rem}
+.tset input{width:5.5rem}
+.hint{color:var(--muted);font-size:.85rem}
+.hint.err{color:var(--red)}
+.drop{border:2px dashed var(--lime);border-radius:10px;padding:1rem;text-align:center;color:var(--lime);font-weight:700;cursor:pointer;margin:.4rem 0;background:var(--ink)}
+.drop.over,.tile.over{background:var(--navy3);outline:3px solid var(--lime)}
+.drop small{display:block;color:var(--muted);font-weight:400;margin-top:.2rem}
+#toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--lime);color:var(--ink);
+  font-weight:700;padding:.65rem 1.2rem;border-radius:10px;z-index:40;display:none;width:max-content;max-width:min(92vw,640px);text-align:center}
+#toast button{margin:.3rem 0 0 .5rem;background:var(--ink);color:var(--lime)}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}}
+@media (max-width:640px){#scores{max-height:30vh}.team .sc{font-size:1.8rem}#title{font-size:1.35rem}}
+#top{padding-top:max(.5rem,env(safe-area-inset-top))}
+#setup{position:fixed;inset:0;z-index:50;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px}
+#setup .card{max-width:560px;background:var(--navy);border-radius:14px;padding:28px;line-height:1.45}
+#setup h2{font-family:var(--display);font-size:2rem;margin:0 0 .4em;color:var(--lime)}
+#setup ol{padding-left:1.2em}#setup li{margin:.4em 0}
+#setup .bar{height:10px;background:var(--navy3);border-radius:6px;overflow:hidden;margin-top:14px}
+#setup .bar i{display:block;height:100%;width:0;background:var(--lime)}
+</style>
+</head><body>
+
+<div id="top">
+  <div id="title" spellcheck="false">Heritage Film Jeopardy</div>
+  <span id="modeTag" class="pill hidden">EDIT MODE</span>
+  <span id="sync" class="pill">Loading…</span>
+  <button id="btnFinal" class="lime">Final</button>
+  <button id="btnMode">Edit board</button>
+  <button id="btnReset" class="ghost">Reset game</button>
+  <button id="btnMore" class="ghost" aria-expanded="false">More</button>
+  <span id="moreBtns" class="hidden" style="display:contents">
+    <button id="btnPack" class="ghost">Load pack…</button>
+    <button id="btnNew" class="ghost">New board</button>
+    <button id="btnOpen" class="ghost">Open board…</button>
+    <button id="btnSave" class="ghost">Save board…</button>
+  </span>
+  <input type="file" id="openFile" accept=".json,application/json" class="hidden">
+  <input type="file" id="packFile" class="hidden">
+</div>
+
+<div id="setup" class="hidden"><div class="card">
+  <h2>Load your game</h2>
+  <div id="setupBody"></div>
+  <div class="bar hidden" id="packBar"><i></i></div>
+  <p id="packMsg"></p>
+</div></div>
+<div id="boardWrap"><div id="board"></div></div>
+
+<div id="scores">
+  <div id="teamList" style="display:contents"></div>
+  <div id="scoreCtl">
+    <button id="addTeam">+ Team</button>
+    <button id="delTeam" class="ghost">− Team</button>
+  </div>
+</div>
+
+<div id="ddOv" class="ov hidden">
+  <div class="ovHead"><span id="ddCat"></span><span class="sp"></span><button onclick="closeAll()">Back to board</button></div>
+  <div class="stage">
+    <div class="big">DAILY DOUBLE</div>
+    <div class="row" style="font-size:1.4rem;justify-content:center">
+      <label for="ddTeam" style="font-size:1.2rem;color:var(--white)">Team</label><select id="ddTeam" style="font-size:1.3rem"></select>
+      <label for="ddWager" style="font-size:1.2rem;color:var(--white)">Wager</label><input id="ddWager" type="number" inputmode="numeric" min="0" step="100" style="width:9rem;font-size:1.3rem">
+    </div>
+    <div class="hint" id="ddMax"></div>
+    <button class="lime" style="font-size:1.4rem" onclick="ddGo()">Show the clue</button>
+  </div>
+</div>
+
+<div id="clueOv" class="ov hidden">
+  <div class="ovHead"><span id="cCat"></span><span class="val" id="cVal"></span><span class="sp"></span><button onclick="closeClue()">Back to board</button></div>
+  <div class="stage" id="cStage" style="position:relative">
+    <video id="cVid" playsinline preload="auto"></video>
+    <img id="cImg" class="pic hidden" alt="">
+    <button class="lime tapSound hidden" id="cTap" onclick="togglePlay()">Tap to play</button>
+    <div class="clueText" id="cText"></div>
+    <div class="answer hidden" id="cAns"></div>
+  </div>
+  <div class="ctl" id="cCtl">
+    <button id="bPlay" onclick="togglePlay()">Pause</button>
+    <button onclick="replay()">Replay</button>
+    <button id="bSlow" onclick="toggleSlow()">0.5x slow-mo</button>
+    <button class="lime" id="bReveal" onclick="reveal()">Reveal answer</button>
+  </div>
+  <div class="award hidden" id="cAward"></div>
+  <div class="keys">Space play/pause · R replay · S slow-mo · Enter reveal · Esc board</div>
+</div>
+
+<div id="finOv" class="ov hidden">
+  <div class="ovHead"><span>Final</span><span class="sp"></span><button onclick="closeFinal()">Back to board</button></div>
+  <div class="stage" id="fStage1">
+    <div class="big" style="font-size:clamp(2rem,7vw,5rem)">FINAL</div>
+    <div class="clueText" id="fCat"></div>
+    <div class="hint">Each team writes a wager (0 up to its score, or up to 1000 if it's at 0 or below).</div>
+    <div class="award" id="fWagers"></div>
+    <button class="lime" style="font-size:1.4rem" onclick="finalClue()">Show the clue</button>
+  </div>
+  <div class="stage hidden" id="fStage2" style="position:relative">
+    <video id="fVid" playsinline preload="auto"></video>
+    <img id="fImg" class="pic hidden" alt="">
+    <button class="lime tapSound hidden" id="fTap" onclick="togglePlay()">Tap to play</button>
+    <div class="clueText" id="fText"></div>
+    <div class="answer hidden" id="fAns"></div>
+  </div>
+  <div class="ctl hidden" id="fCtl">
+    <button id="fbPlay" onclick="togglePlay()">Pause</button>
+    <button onclick="replay()">Replay</button>
+    <button id="fbSlow" onclick="toggleSlow()">0.5x slow-mo</button>
+    <button class="lime" id="fbReveal" onclick="reveal()">Reveal answer</button>
+  </div>
+  <div class="award hidden" id="fAward"></div>
+</div>
+
+<div id="ed" class="hidden"><div id="edBox"></div></div>
+<div id="toast" role="status"></div>
+<input type="file" id="pickVideo" accept="video/*,image/*,.mp4,.m4v,.mov,.webm,.jpg,.jpeg,.png,.webp,.gif,.heic" class="hidden">
+
+<script>
+/* ============ data ============ */
+// Board + clip list live in the artifact's database (same on every device).
+// Scores and used tiles stay on this device only.
+const LS_BOARD='hj.ipad.board', LS_GAME='hj.ipad.game', LS_LIB='hj.ipad.lib';
+const VALUES=[100,200,300,400,500];
+const $=id=>document.getElementById(id);
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function blankClip(){return {src:'',start:0,freeze:null,end:null}}
+function blankTile(v){return {value:v,dd:false,clue:'',answer:'',clueClip:null,revealClip:null}}
+function blankBoard(){
+  return {version:1,title:'Heritage Film Jeopardy',
+    categories:['Sets','Offense','Defense','Opponent','Know Your Team'].map(n=>({name:n,tiles:VALUES.map(blankTile)})),
+    final:{category:'Final',clue:'',answer:'',clueClip:null,revealClip:null}};
+}
+let board=lsGet(LS_BOARD), game=lsGet(LS_GAME), libItems=lsGet(LS_LIB)||[];
+if(!board||!board.categories)board=blankBoard();
+if(!game||!game.teams)game={teams:[{name:'Team 1',score:0},{name:'Team 2',score:0}],used:{}};
+let lib={};
+
+/* ============ on-device store ============ */
+// Clips and pictures live in IndexedDB on this iPad; lib maps a board path to a blob URL.
+const IDB=new Promise((ok,no)=>{const r=indexedDB.open('hj-ipad',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('clips');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+function idb(mode,fn){return IDB.then(db=>new Promise((ok,no)=>{const tx=db.transaction('clips',mode);const st=tx.objectStore('clips');
+  let out;const r=fn(st);if(r)r.onsuccess=()=>{out=r.result};tx.oncomplete=()=>ok(out);tx.onerror=tx.onabort=()=>no(tx.error)}))}
+const putClip=(path,blob)=>idb('readwrite',st=>st.put(blob,path));
+const allClipKeys=()=>idb('readonly',st=>st.getAllKeys());
+const getClip=path=>idb('readonly',st=>st.get(path));
+function setSync(txt,bad){const s=$('sync');s.textContent=txt;s.classList.toggle('bad',!!bad)}
+function saveLocal(){lsSet(LS_BOARD,board);lsSet(LS_GAME,game)}
+function busy(){return !$('ed').classList.contains('hidden')||!$('clueOv').classList.contains('hidden')||!$('finOv').classList.contains('hidden')||!$('ddOv').classList.contains('hidden')}
+async function loadLib(){
+  Object.values(lib).forEach(u=>{if(u.startsWith('blob:'))URL.revokeObjectURL(u)});lib={};
+  const keys=await allClipKeys();
+  for(const k of keys){const b=await getClip(k);if(b)lib[k]=URL.createObjectURL(b)}
+  setSync(keys.length+' clips on this iPad');
+  document.querySelectorAll('select.clipList').forEach(s=>fillClipList(s,s.dataset.cur||''));
+}
+function rebuildLib(){}
+function applyRemote(){}
+function flush(){}
+/* ============ render ============ */
+let editMode=false;
+function needsClip(c){return c&&c.src&&!clipUrl(c.src)}
+function render(){
+  $('title').textContent=board.title||'Heritage Film Jeopardy';
+  $('title').contentEditable=editMode;
+  $('modeTag').classList.toggle('hidden',!editMode);
+  $('btnMode').textContent=editMode?'Done editing':'Edit board';
+  const B=$('board');B.innerHTML='';
+  board.categories.forEach((c,ci)=>{
+    const d=document.createElement('div');d.className='cat';d.textContent=c.name;d.spellcheck=false;
+    d.contentEditable=editMode;d.oninput=()=>{c.name=d.textContent.trim();saveLocal()};
+    d.style.gridColumn=ci+1;d.style.gridRow=1;B.appendChild(d);
+  });
+  board.categories.forEach((c,ci)=>c.tiles.forEach((t,ti)=>{
+    const d=document.createElement('div');
+    const key=ci+'-'+ti, used=!editMode&&game.used[key];
+    const empty=!t.clue&&!t.answer&&!t.clueClip&&!t.revealClip;
+    d.className='tile'+(used?' used':'')+(editMode&&empty?' empty':'');
+    d.style.gridColumn=ci+1;d.style.gridRow=ti+2;d.textContent=t.value;
+    d.tabIndex=used?-1:0;d.setAttribute('role','button');
+    if(editMode){
+      const bd=[];
+      if(t.clueClip&&t.clueClip.src)bd.push(needsClip(t.clueClip)?'<span class="warn">clip missing</span>':'<span>'+(isPicPath(t.clueClip.src)?'picture':'clip')+'</span>');
+      if(t.revealClip&&t.revealClip.src)bd.push(needsClip(t.revealClip)?'<span class="warn">reveal missing</span>':'<span>reveal</span>');
+      if(t.dd)bd.push('<span>DD</span>');
+      if(/^⚠/.test(t.answer||''))bd.push('<span class="warn">needs answer</span>');
+      if(bd.length){const s=document.createElement('div');s.className='badges';s.innerHTML=bd.join('');d.appendChild(s)}
+    }
+    d.onclick=()=>{if(editMode)openEditor(ci,ti);else if(!used)openTile(ci,ti)};
+    d.onkeydown=e=>{if(e.key==='Enter'&&e.target===d){e.preventDefault();d.click()}};
+    d.ondragover=e=>{e.preventDefault();e.stopPropagation();d.classList.add('over')};
+    d.ondragleave=()=>d.classList.remove('over');
+    d.ondrop=async e=>{e.preventDefault();e.stopPropagation();d.classList.remove('over');const f=e.dataTransfer.files[0];if(!f)return;
+      const p=await importClip(f);if(!p)return;
+      t.clueClip={src:p,start:0,freeze:null,end:null};delete game.used[key];editMode=true;saveLocal();render();openEditor(ci,ti)};
+    B.appendChild(d);
+  }));
+  renderTeams();
+}
+function renderTeams(){
+  const L=$('teamList');L.innerHTML='';
+  game.teams.forEach(tm=>{
+    const d=document.createElement('div');d.className='team';
+    d.innerHTML=`<div class="nm" contenteditable="true" spellcheck="false">${esc(tm.name)}</div>
+      <div class="sc${tm.score<0?' neg':''}">${tm.score}</div>
+      <div class="adj"><button data-d="-100">−100</button><button data-d="100">+100</button></div>`;
+    d.querySelector('.nm').oninput=e=>{tm.name=e.target.textContent.trim();saveLocal()};
+    d.querySelectorAll('.adj button').forEach(b=>b.onclick=()=>{tm.score+=+b.dataset.d;saveLocal();renderTeams()});
+    L.appendChild(d);
+  });
+}
+// In-page yes/no (the viewer blocks confirm()).
+function ask(html,yes,fn){toast(html+'<br><button id="tYes">'+esc(yes)+'</button><button id="tNo">Cancel</button>');
+  $('tYes').onclick=()=>{hideToast();fn()};$('tNo').onclick=hideToast}
+$('title').oninput=()=>{board.title=$('title').textContent.trim();saveLocal()};
+$('addTeam').onclick=()=>{if(game.teams.length<8){game.teams.push({name:'Team '+(game.teams.length+1),score:0});saveLocal();renderTeams()}};
+$('delTeam').onclick=()=>{if(game.teams.length>1){game.teams.pop();saveLocal();renderTeams()}};
+$('btnMode').onclick=()=>{editMode=!editMode;render()};
+$('btnMore').onclick=()=>{const h=$('moreBtns').classList.toggle('hidden');$('btnMore').setAttribute('aria-expanded',String(!h))};
+$('btnReset').onclick=()=>ask('Reset the game? Every tile comes back and scores go to 0.','Reset',()=>{game.used={};game.teams.forEach(t=>t.score=0);saveLocal();render()});
+$('btnNew').onclick=()=>ask('Start a blank board? This replaces the board on every device. Save this one first to keep it.','Start blank',()=>{board=blankBoard();game.used={};saveLocal();editMode=true;render()});
+
+/* ============ save / open ============ */
+$('btnSave').onclick=async()=>{
+  const json=JSON.stringify(board,null,2);
+  const name=(board.title||'board').replace(/[^\w\- ]+/g,'').trim()+'.json';
+  const file=new File([json],name,{type:'application/json'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+};
+$('btnOpen').onclick=()=>$('openFile').click();
+$('openFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const b=JSON.parse(await f.text());if(!b.categories)throw 0;board=b;game.used={};saveLocal();render();
+    const miss=[];b.categories.forEach(c=>c.tiles.forEach(t=>{[t.clueClip,t.revealClip].forEach(x=>{if(needsClip(x))miss.push(x.src)})}));
+    toast(miss.length?'Board opened. '+miss.length+' clip(s) are not on this iPad: load the pack that has them, or add them in Edit board.':'Board opened.',miss.length?7000:2500)}
+  catch(err){toast('That file is not a Jeopardy board.',4000)}
+};
+
+/* ============ video engine ============ */
+let V=null, seg=null, slow=false, rafId=0, onSegEnd=null;
+function clipUrl(src){
+  if(!src)return '';
+  return lib[src]||'';
+}
+function tapBtn(){return V&&V.id==='fVid'?$('fTap'):$('cTap')}
+function tryPlay(){
+  if(!V)return;const v=V;
+  const p=v.play();if(p&&p.catch)p.then(()=>{tapBtn().classList.add('hidden')}).catch(e=>{if(e&&e.name==='NotAllowedError'&&v===V){setPlayLabel(false);tapBtn().classList.remove('hidden')}});
+}
+function playSeg(video,src,start,stop,done){
+  stopLoop();V=video;seg={src,start:+start||0,stop:(stop==null||stop==='')?null:+stop};onSegEnd=done||null;
+  const url=clipUrl(src);if(!url)return;
+  const go=()=>{try{V.currentTime=seg.start}catch(e){}V.playbackRate=slow?0.5:1;tryPlay();loop()};
+  if(V.dataset.src!==url){
+    V.dataset.src=url;V.src=url;
+    if(V.readyState>=1)go();else{V.addEventListener('loadedmetadata',go,{once:true});V.load();tryPlay()}
+  } else go();
+  setPlayLabel(true);
+}
+function checkStop(){
+  if(!V||!seg)return true;
+  if(seg.stop!=null&&V.currentTime>=seg.stop-0.02){
+    V.pause();V.currentTime=seg.stop;setPlayLabel(false);
+    const d=onSegEnd;onSegEnd=null;if(d)d();return true;
+  }
+  if(V.ended){setPlayLabel(false);const d=onSegEnd;onSegEnd=null;if(d)d();return true}
+  return false;
+}
+function loop(){
+  cancelAnimationFrame(rafId);
+  if(V&&!V._tu){V._tu=true;V.addEventListener('timeupdate',()=>{if(V&&seg&&!V.paused)checkStop()})}
+  const tick=()=>{if(!checkStop())rafId=requestAnimationFrame(tick)};
+  rafId=requestAnimationFrame(tick);
+}
+function stopLoop(){cancelAnimationFrame(rafId);if(V)V.pause()}
+function togglePlay(){
+  if(!V||!seg)return;
+  if(V.paused){
+    if(seg.stop!=null&&V.currentTime>=seg.stop-0.03)V.currentTime=seg.start;
+    tryPlay();loop();setPlayLabel(true);
+  }else{V.pause();setPlayLabel(false)}
+}
+function replay(){if(V&&seg)playSeg(V,seg.src,seg.start,seg.stop,onSegEnd)}
+function toggleSlow(){slow=!slow;if(V)V.playbackRate=slow?0.5:1;['bSlow','fbSlow'].forEach(id=>$(id).classList.toggle('on',slow))}
+function setPlayLabel(p){['bPlay','fbPlay'].forEach(id=>$(id).textContent=p?'Pause':'Play')}
+function hasClip(c){return !!(c&&c.src&&clipUrl(c.src))}
+const isPicPath=s=>/\.(png|jpe?g|webp|gif)$/i.test(s||'');
+// Show a clue/reveal item on a stage: a picture sits still; a clip plays to stopAt.
+function stageMedia(vidId,imgId,stageId,btnIds,clip,stopAt){
+  const vid=$(vidId),img=$(imgId),pic=!!(clip&&isPicPath(clip.src));
+  $(stageId).classList.toggle('noVid',!clip);
+  vid.classList.toggle('hidden',!clip||pic);
+  img.classList.toggle('hidden',!pic);
+  btnIds.forEach(id=>$(id).classList.toggle('hidden',!clip||pic));
+  if(pic){stopLoop();V=null;seg=null;img.src=clipUrl(clip.src)}
+  else{img.removeAttribute('src');if(clip)playSeg(vid,clip.src,clip.start,stopAt);else{stopLoop();V=null;seg=null}}
+}
+const stopOf=c=>c.freeze!=null&&c.freeze!==''?c.freeze:c.end;
+// Reveal: a separate reveal item, else the rest of a frozen clue clip (pictures have no "rest").
+function revealItem(t){
+  if(hasClip(t.revealClip))return {src:t.revealClip.src,start:t.revealClip.start,end:t.revealClip.end};
+  if(hasClip(t.clueClip)&&!isPicPath(t.clueClip.src)&&t.clueClip.freeze!=null&&t.clueClip.freeze!=='')return {src:t.clueClip.src,start:t.clueClip.freeze,end:t.clueClip.end};
+  return null;
+}
+
+/* ============ playing a tile ============ */
+let cur=null;
+function openTile(ci,ti){
+  const t=board.categories[ci].tiles[ti];
+  cur={ci,ti,tile:t,revealed:false};
+  if(t.dd){
+    $('ddCat').textContent=board.categories[ci].name;
+    $('ddTeam').innerHTML=game.teams.map((tm,i)=>`<option value="${i}">${esc(tm.name)} (${tm.score})</option>`).join('');
+    const upd=()=>{const s=game.teams[+$('ddTeam').value].score;const mx=Math.max(s,500);$('ddMax').textContent='Max wager: '+mx;$('ddWager').max=mx};
+    $('ddTeam').onchange=upd;upd();$('ddWager').value=t.value;
+    $('ddOv').classList.remove('hidden');
+  } else showClue();
+}
+function ddGo(){
+  const i=+$('ddTeam').value, mx=Math.max(game.teams[i].score,500);
+  cur.ddTeam=i;cur.wager=Math.max(0,Math.min(mx,+$('ddWager').value||0));$('ddOv').classList.add('hidden');showClue();
+}
+function showClue(){
+  const t=cur.tile, c=board.categories[cur.ci];
+  $('cCat').textContent=c.name;
+  $('cVal').textContent=cur.ddTeam!=null?`Daily Double · ${game.teams[cur.ddTeam].name} wagers ${cur.wager}`:t.value;
+  $('cText').textContent=t.clue||'';
+  $('cAns').classList.add('hidden');$('cAns').textContent=t.answer||'';
+  $('cAward').classList.add('hidden');$('bReveal').classList.remove('hidden');$('cTap').classList.add('hidden');
+  const clip=hasClip(t.clueClip)?t.clueClip:null;
+  $('clueOv').classList.remove('hidden');
+  stageMedia('cVid','cImg','cStage',['bPlay','bSlow'],clip,clip&&stopOf(clip));
+}
+function reveal(){
+  if(cur&&cur.final)return finalReveal();
+  if(!cur||cur.revealed)return;cur.revealed=true;
+  game.used[cur.ci+'-'+cur.ti]=true;saveLocal();
+  const t=cur.tile;
+  $('cAns').classList.remove('hidden');$('bReveal').classList.add('hidden');
+  const rc=revealItem(t);
+  if(rc)stageMedia('cVid','cImg','cStage',['bPlay','bSlow'],rc,rc.end);
+  buildAward($('cAward'));
+}
+function buildAward(el){
+  el.innerHTML='';el.classList.remove('hidden');
+  const t=cur.tile, teams=cur.ddTeam!=null?[cur.ddTeam]:game.teams.map((_,i)=>i), pts=cur.ddTeam!=null?cur.wager:t.value;
+  teams.forEach(i=>{
+    const tm=game.teams[i];const d=document.createElement('div');d.className='tm';
+    d.innerHTML=`<button class="ok" aria-label="Right">✓</button><b>${esc(tm.name)}</b><button class="no" aria-label="Wrong">✗</button>`;
+    const [ok,no]=d.querySelectorAll('button');let applied=0;
+    const set=v=>{tm.score+=v-applied;applied=v;ok.style.opacity=v>=0?1:.4;no.style.opacity=v<=0?1:.4;saveLocal();renderTeams()};
+    ok.onclick=()=>set(applied>0?0:pts);no.onclick=()=>set(applied<0?0:-pts);
+    el.appendChild(d);
+  });
+  const done=document.createElement('button');done.className='lime';done.textContent='Done';done.onclick=closeClue;el.appendChild(done);
+}
+function clearVid(v){v.pause();v.removeAttribute('src');v.dataset.src='';v.load()}
+function closeClue(){stopLoop();clearVid($('cVid'));$('cImg').removeAttribute('src');$('clueOv').classList.add('hidden');cur=null;applyRemote();render()}
+function closeAll(){$('ddOv').classList.add('hidden');cur=null;applyRemote()}
+
+/* ============ final ============ */
+$('btnFinal').onclick=()=>{
+  if(editMode){openEditor('final');return}
+  const f=board.final;cur={final:true,tile:f,revealed:false,wagers:game.teams.map(()=>0)};
+  $('fCat').textContent='Category: '+(f.category||'Final');
+  const W=$('fWagers');W.innerHTML='';
+  game.teams.forEach((tm,i)=>{
+    const d=document.createElement('div');d.className='tm';
+    d.innerHTML=`<b>${esc(tm.name)} (${tm.score})</b><input type="number" inputmode="numeric" min="0" step="100" value="0" style="width:7rem" aria-label="Wager for ${esc(tm.name)}">`;
+    const inp=d.querySelector('input');
+    inp.oninput=()=>{cur.wagers[i]=Math.max(0,Math.min(Math.max(tm.score,1000),+inp.value||0))};
+    inp.onchange=()=>{inp.oninput();inp.value=cur.wagers[i]};
+    W.appendChild(d);
+  });
+  ['fStage2','fCtl','fAward'].forEach(id=>$(id).classList.add('hidden'));$('fStage1').classList.remove('hidden');
+  $('finOv').classList.remove('hidden');
+};
+function finalClue(){
+  const f=board.final;
+  $('fStage1').classList.add('hidden');$('fStage2').classList.remove('hidden');$('fCtl').classList.remove('hidden');
+  $('fText').textContent=f.clue||'';$('fAns').textContent=f.answer||'';$('fAns').classList.add('hidden');
+  $('fbReveal').classList.remove('hidden');$('fTap').classList.add('hidden');
+  const clip=hasClip(f.clueClip)?f.clueClip:null;
+  stageMedia('fVid','fImg','fStage2',['fbPlay','fbSlow'],clip,clip&&stopOf(clip));
+}
+function finalReveal(){
+  if(cur.revealed)return;cur.revealed=true;
+  const f=board.final;
+  $('fAns').classList.remove('hidden');$('fbReveal').classList.add('hidden');
+  const rc=revealItem(f);
+  if(rc)stageMedia('fVid','fImg','fStage2',['fbPlay','fbSlow'],rc,rc.end);
+  const A=$('fAward');A.innerHTML='';A.classList.remove('hidden');
+  game.teams.forEach((tm,i)=>{
+    const w=cur.wagers[i];const d=document.createElement('div');d.className='tm';
+    d.innerHTML=`<button class="ok" aria-label="Right">✓</button><b>${esc(tm.name)} · ${w}</b><button class="no" aria-label="Wrong">✗</button>`;
+    const [ok,no]=d.querySelectorAll('button');let applied=0;
+    const set=v=>{tm.score+=v-applied;applied=v;ok.style.opacity=v>=0?1:.4;no.style.opacity=v<=0?1:.4;saveLocal();renderTeams()};
+    ok.onclick=()=>set(applied>0?0:w);no.onclick=()=>set(applied<0?0:-w);
+    A.appendChild(d);
+  });
+  const done=document.createElement('button');done.className='lime';done.textContent='Done';done.onclick=closeFinal;A.appendChild(done);
+}
+function closeFinal(){stopLoop();clearVid($('fVid'));$('fImg').removeAttribute('src');$('finOv').classList.add('hidden');cur=null;applyRemote();render()}
+
+/* ============ keyboard (laptop) ============ */
+document.addEventListener('keydown',e=>{
+  if(!$('ed').classList.contains('hidden')){if(e.key==='Escape')closeEditor();return}
+  const tag=(e.target.tagName||'').toLowerCase();
+  if(tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable){if(e.key==='Escape')e.target.blur();if(e.key!=='Enter'||tag!=='input')return}
+  const inClue=!$('clueOv').classList.contains('hidden')||!$('finOv').classList.contains('hidden');
+  if(e.key==='Escape'){
+    if(!$('ddOv').classList.contains('hidden'))closeAll();
+    else if(!$('clueOv').classList.contains('hidden'))closeClue();
+    else if(!$('finOv').classList.contains('hidden'))closeFinal();
+    return;
+  }
+  if(!$('ddOv').classList.contains('hidden')&&e.key==='Enter'){e.preventDefault();ddGo();return}
+  if(!inClue)return;
+  if(e.key===' '){e.preventDefault();togglePlay()}
+  else if(e.key==='r'||e.key==='R')replay();
+  else if(e.key==='s'||e.key==='S')toggleSlow();
+  else if(e.key==='Enter'){e.preventDefault();reveal()}
+});
+
+/* ============ add a clip ============ */
+const MAX=20*1024*1024;
+const isVideo=f=>f&&(/^video\//.test(f.type)||/\.(mp4|m4v|mov|webm)$/i.test(f.name));
+function toast(html,ms){const t=$('toast');t.innerHTML=html;t.style.display='block';clearTimeout(t._t);if(ms)t._t=setTimeout(hideToast,ms)}
+function hideToast(){$('toast').style.display='none'}
+let libWriting=Promise.resolve();
+function saveLib(){return libWriting}
+const isPic=f=>f&&(/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|heic|heif)$/i.test(f.name));
+const PIC_TYPES={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif'};
+// iPad photos are often HEIC or huge: redraw them as a JPEG no wider than 2560px.
+function toJpeg(file){
+  return new Promise((ok,no)=>{
+    const u=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{const s=Math.min(1,2560/Math.max(im.naturalWidth,im.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+      c.toBlob(b=>b?ok(b):no(new Error('convert')),'image/jpeg',0.88)};
+    im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('decode'))};
+    im.src=u;
+  });
+}
+async function importClip(file){
+  const pic=isPic(file);
+  if(!pic&&!isVideo(file)){toast('That is not a video or a picture.',4000);return null}
+  let blob=file, base=(file.name||(pic?'picture.jpg':'clip.mp4')).replace(/[\\/:*?"<>|]/g,'_'), type;
+  if(pic){
+    const ext=(base.match(/\.(\w+)$/)||[])[1]||'';type=PIC_TYPES[ext.toLowerCase()];
+    if(!type||file.size>MAX||(file.type&&file.type!==type)){
+      try{blob=await toJpeg(file)}catch(e){toast('That picture could not be read. Try a JPG or PNG.',6000);return null}
+      base=base.replace(/(\.\w+)?$/,'.jpg');type='image/jpeg';
+    }
+  } else {
+    type=/\.webm$/i.test(base)||file.type==='video/webm'?'video/webm':'video/mp4';
+  }
+  let path='clips/Uploaded/'+base, n=2;
+  while(lib[path])path='clips/Uploaded/'+base.replace(/(\.\w+)?$/,m=>' ('+(n++)+')'+m);
+  toast('Saving '+esc(base)+' to this iPad…');
+  try{
+    if(!(blob instanceof File)||blob.type!==type)blob=new Blob([blob],{type});
+    await putClip(path,blob);lib[path]=URL.createObjectURL(blob);
+    toast('Added '+esc(base),2500);return path;
+  }catch(e){
+    toast('Could not save that file on this iPad ('+esc(e&&e.name||'error')+'). The iPad may be out of space.',7000);
+    return null;
+  }
+}
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer&&e.dataTransfer.files.length)toast('Drop the clip or picture on a board tile, or in an "Add a clip or picture" box in the tile editor.',4000)});
+
+/* ============ editor ============ */
+function fillClipList(sel,curSrc){
+  sel.dataset.cur=curSrc||'';
+  const paths=Object.keys(lib).sort();
+  const groups={};paths.forEach(p=>{const g=p.split('/').slice(1,-1).join('/')||'Clips';(groups[g]=groups[g]||[]).push(p)});
+  let h='<option value="">'+(paths.length?'Pick a clip…':'No clips on this iPad yet')+'</option>';
+  if(curSrc&&!lib[curSrc])h+=`<option value="${esc(curSrc)}">⚠ Not on this iPad: ${esc(curSrc.split('/').pop())}</option>`;
+  Object.keys(groups).sort().forEach(g=>{h+=`<optgroup label="${esc(g)}">`+groups[g].map(p=>`<option value="${esc(p)}">${esc(p.split('/').pop().replace(/\.\w+$/,''))}${isPicPath(p)?' (picture)':''}</option>`).join('')+'</optgroup>'});
+  sel.innerHTML=h;sel.value=curSrc||'';
+}
+function clipEditor(host,label,clip,withFreeze,onChange){
+  const c=clip||blankClip();let src=c.src||'';
+  host.innerHTML=`<div class="clipBox"><h3>${label}</h3>
+    <div class="row"><select class="clipList" aria-label="${esc(label)}"></select><button class="ghost" data-a="clear">Remove clip</button></div>
+    <div class="drop" tabindex="0" role="button">Add a clip or picture<small>Tap to pick a video or a photo. It is saved on this iPad.</small></div>
+    <video controls playsinline preload="metadata"></video>
+    <img class="hidden" alt="Chosen picture">
+    <div class="row times">
+      <div class="tset"><label>Start</label><input data-k="start" type="number" inputmode="decimal" step="0.1" min="0"><button data-set="start">Set = now</button></div>
+      ${withFreeze?'<div class="tset"><label>Freeze</label><input data-k="freeze" type="number" inputmode="decimal" step="0.1" min="0" placeholder="none"><button data-set="freeze">Set = now</button></div>':''}
+      <div class="tset"><label>End</label><input data-k="end" type="number" inputmode="decimal" step="0.1" min="0" placeholder="clip end"><button data-set="end">Set = now</button></div>
+      <button data-a="test">Test it</button>
+    </div>
+    <div class="hint">${withFreeze?'Clue plays Start → Freeze and stops there. Reveal plays Freeze → End (unless a separate reveal clip is set). Leave Freeze empty to play Start → End.':'Plays Start → End when the answer is revealed.'}</div>
+  </div>`;
+  const sel=host.querySelector('select'), vid=host.querySelector('video'), hint=host.querySelector('.hint'), img=host.querySelector('img'), times=host.querySelector('.times');
+  const baseHint=hint.innerHTML;
+  fillClipList(sel,src);
+  const fields={};host.querySelectorAll('input[data-k]').forEach(i=>{fields[i.dataset.k]=i;const v=c[i.dataset.k];i.value=v==null?'':v});
+  const emit=()=>{
+    if(!src){onChange(null);return}
+    const o={src,start:+fields.start.value||0,end:fields.end.value===''?null:+fields.end.value};
+    if(withFreeze)o.freeze=fields.freeze.value===''?null:+fields.freeze.value;
+    onChange(o);
+  };
+  const loadVid=()=>{
+    const u=clipUrl(src), pic=isPicPath(src);hint.className='hint';hint.innerHTML=baseHint;
+    vid.classList.toggle('hidden',pic);img.classList.toggle('hidden',!pic||!u);times.classList.toggle('hidden',pic);
+    if(pic)hint.textContent=withFreeze?'Picture: shows on screen while the clue is up.':'Picture: shows when the answer is revealed.';
+    if(src&&!u){hint.className='hint err';hint.textContent='This clip is not on this iPad. Load the pack that has it, add it with the box above, or pick another clip.'}
+    if(pic){vid.pause();vid.removeAttribute('src');vid.dataset.src='';if(u)img.src=u;return}
+    img.removeAttribute('src');
+    if(u&&vid.dataset.src!==u){vid.dataset.src=u;vid.src=u}
+    if(!u){vid.removeAttribute('src');vid.dataset.src=''}
+  };
+  sel.onchange=()=>{src=sel.value;sel.dataset.cur=src;loadVid();emit()};
+  Object.values(fields).forEach(i=>i.oninput=emit);
+  const dz=host.querySelector('.drop');
+  const useFile=async f=>{const p=await importClip(f);if(p){src=p;fillClipList(sel,src);fields.start.value=0;
+    if(fields.freeze)fields.freeze.value='';fields.end.value='';loadVid();emit()}};
+  if(dz){
+    dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};
+    dz.ondragleave=()=>dz.classList.remove('over');
+    dz.ondrop=e=>{e.preventDefault();e.stopPropagation();dz.classList.remove('over');const f=e.dataTransfer.files[0];if(f)useFile(f)};
+    dz.onclick=()=>{const pk=$('pickVideo');pk.value='';pk.onchange=()=>{if(pk.files[0])useFile(pk.files[0])};pk.click()};
+    dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();dz.click()}};
+  }
+  host.querySelector('[data-a=clear]').onclick=()=>{src='';fillClipList(sel,'');loadVid();emit()};
+  host.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{fields[b.dataset.set].value=vid.currentTime.toFixed(1);emit()});
+  host.querySelector('[data-a=test]').onclick=()=>{
+    const s=+fields.start.value||0, f=withFreeze&&fields.freeze.value!==''?+fields.freeze.value:null, en=fields.end.value===''?null:+fields.end.value;
+    playSeg(vid,src,s,f!=null?f:en);
+  };
+  vid.addEventListener('error',()=>{if(vid.getAttribute('src')){hint.className='hint err';hint.textContent='This clip would not load. Try picking it again.'}});
+  loadVid();
+}
+function openEditor(ci,ti){
+  const isFinal=ci==='final';
+  const t=isFinal?board.final:board.categories[ci].tiles[ti];
+  const box=$('edBox');
+  box.innerHTML=`<h2>${isFinal?'Final':esc(board.categories[ci].name)+' · '+t.value}</h2>
+    <div class="row">
+      ${isFinal?'<label for="eCat">Category</label><input id="eCat" style="flex:1">':'<label for="eVal">Points</label><input id="eVal" type="number" inputmode="numeric" step="100" style="width:7rem"><label><input id="eDD" type="checkbox"> Daily Double</label>'}
+    </div>
+    <label class="hint" for="eClue">Clue (shown on screen; can be blank for a pure film clue)</label>
+    <textarea id="eClue"></textarea>
+    <label class="hint" for="eAns">Answer</label>
+    <textarea id="eAns"></textarea>
+    <div id="eClueClip"></div>
+    <div id="eRevClip"></div>
+    <div class="row" style="justify-content:flex-end">
+      ${isFinal?'':'<button class="ghost" id="eClear">Clear tile</button>'}
+      <button class="lime" id="eDone">Done</button>
+    </div>`;
+  if(isFinal)$('eCat').value=t.category||'';else{$('eVal').value=t.value;$('eDD').checked=!!t.dd}
+  $('eClue').value=t.clue||'';$('eAns').value=t.answer||'';
+  clipEditor($('eClueClip'),'Clue clip or picture (optional): shows when the tile opens',t.clueClip,true,c=>{t.clueClip=c;saveLocal()});
+  clipEditor($('eRevClip'),'Reveal clip or picture (optional): shows with the answer',t.revealClip,false,c=>{t.revealClip=c;saveLocal()});
+  const sync=()=>{
+    if(isFinal)t.category=$('eCat').value;else{t.value=+$('eVal').value||t.value;t.dd=$('eDD').checked}
+    t.clue=$('eClue').value;t.answer=$('eAns').value;saveLocal();
+  };
+  box.querySelectorAll('#eCat,#eVal,#eDD,#eClue,#eAns').forEach(i=>i.addEventListener('input',sync));
+  if(!isFinal)$('eClear').onclick=()=>ask('Clear this tile?','Clear',()=>{board.categories[ci].tiles[ti]=blankTile(t.value);saveLocal();closeEditor()});
+  $('eDone').onclick=()=>{sync();closeEditor()};
+  $('ed').classList.remove('hidden');
+}
+function closeEditor(){stopLoop();$('ed').querySelectorAll('video').forEach(clearVid);$('ed').classList.add('hidden');V=null;seg=null;flush();applyRemote();render()}
+
+render();
+
+/* ============ iPad pack (a .zip made on the laptop: board.json + clips/...) ============ */
+// The zip is stored, not compressed, so each clip is a slice of the file: no unzip library needed.
+async function readZip(file){
+  const tail=new DataView(await file.slice(Math.max(0,file.size-65558)).arrayBuffer());
+  let e=-1;for(let i=tail.byteLength-22;i>=0;i--)if(tail.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('not a zip');
+  let n=tail.getUint16(e+10,true),cdSize=tail.getUint32(e+12,true),cdOff=tail.getUint32(e+16,true);
+  if(cdOff===0xFFFFFFFF||n===0xFFFF){ // zip64
+    const loc=e-20;if(tail.getUint32(loc,true)!==0x07064b50)throw new Error('zip64');
+    const z64=Number(tail.getBigUint64(loc+8,true));
+    const r=new DataView(await file.slice(z64,z64+56).arrayBuffer());
+    n=Number(r.getBigUint64(32,true));cdSize=Number(r.getBigUint64(40,true));cdOff=Number(r.getBigUint64(48,true));
+  }
+  const cd=new DataView(await file.slice(cdOff,cdOff+cdSize).arrayBuffer());const dec=new TextDecoder();const out=[];let p=0;
+  for(let k=0;k<n;k++){
+    if(cd.getUint32(p,true)!==0x02014b50)throw new Error('bad zip');
+    const method=cd.getUint16(p+10,true);let size=cd.getUint32(p+20,true);const nl=cd.getUint16(p+28,true),xl=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true);
+    let off=cd.getUint32(p+42,true);const name=dec.decode(new Uint8Array(cd.buffer,p+46,nl));
+    let x=p+46+nl;const xe=x+xl;
+    while(x+4<=xe){const id=cd.getUint16(x,true),sz=cd.getUint16(x+2,true);
+      if(id===1){let q=x+4;if(size===0xFFFFFFFF){q+=8;size=Number(cd.getBigUint64(q-8,true))}
+        if(cd.getUint32(p+24,true)===0xFFFFFFFF)q+=8;if(off===0xFFFFFFFF)off=Number(cd.getBigUint64(q,true))}
+      x+=4+sz}
+    out.push({name,method,size,off});p=xe+cl;
+  }
+  for(const f of out){const h=new DataView(await file.slice(f.off,f.off+30).arrayBuffer());
+    f.data=f.off+30+h.getUint16(26,true)+h.getUint16(28,true)}
+  return out;
+}
+const TYPES={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif'};
+async function loadPack(file){
+  const msg=$('packMsg'),bar=$('packBar');$('setup').classList.remove('hidden');$('setupBody').innerHTML='';
+  bar.classList.remove('hidden');msg.textContent='Reading '+file.name+'…';
+  try{
+    const ents=await readZip(file);
+    const bEnt=ents.find(f=>f.name==='board.json');if(!bEnt)throw new Error('This file has no board in it. Pick the iPad pack made on the laptop.');
+    if(ents.some(f=>f.method!==0))throw new Error('This zip is compressed. Make it with make-ipad-pack.py.');
+    const clips=ents.filter(f=>/^clips\/.+\.\w+$/.test(f.name));
+    const b=JSON.parse(await file.slice(bEnt.data,bEnt.data+bEnt.size).text());if(!b.categories)throw new Error('The board in this pack is not readable.');
+    let done=0;
+    for(const f of clips){
+      msg.textContent='Saving clip '+(done+1)+' of '+clips.length+' to this iPad…';
+      const ext=(f.name.match(/\.(\w+)$/)[1]||'').toLowerCase();
+      // Copy into memory first so the clip no longer depends on the picked file.
+      const blob=new Blob([await file.slice(f.data,f.data+f.size).arrayBuffer()],{type:TYPES[ext]||'application/octet-stream'});
+      await putClip(f.name,blob);done++;bar.firstElementChild.style.width=(100*done/clips.length).toFixed(1)+'%';
+    }
+    board=b;game.used={};saveLocal();await loadLib();editMode=false;render();
+    msg.textContent='';bar.classList.add('hidden');$('setup').classList.add('hidden');
+    toast('Loaded '+esc(b.title||'the board')+' with '+clips.length+' clips. It now works with no Wi-Fi.',5000);
+  }catch(e){
+    bar.classList.add('hidden');msg.textContent='';
+    showSetup('<p style="color:var(--red)">'+esc(e&&e.name==='QuotaExceededError'?'This iPad is out of space for clips. Free some space and try again.':(e&&e.message)||'That file could not be loaded.')+'</p>');
+  }
+}
+function showSetup(extra){
+  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  $('setupBody').innerHTML=(standalone?'':'<p><b>First:</b> tap the Share button, then <b>Add to Home Screen</b>. Open the game from that icon and load the pack there. Clips loaded here in Safari stay in Safari only.</p>')+
+    '<ol><li>Put the iPad pack (<b>… iPad pack.zip</b>) on this iPad (Files app, Dropbox set to offline, or a USB drive).</li>'+
+    '<li>Tap <b>Pick the pack</b> and choose it. Do not open or unzip it in Files.</li>'+
+    '<li>Wait until every clip is saved. After that the game runs with Wi-Fi and cell data off.</li></ol>'+
+    (extra||'')+'<p><button id="pickPack" class="lime">Pick the pack</button> <button id="skipSetup" class="ghost">Not now</button></p>';
+  $('pickPack').onclick=()=>$('packFile').click();
+  $('skipSetup').onclick=()=>$('setup').classList.add('hidden');
+  $('setup').classList.remove('hidden');
+}
+$('btnPack').onclick=()=>showSetup();
+$('packFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadPack(f)};
+(async()=>{
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+  try{await loadLib()}catch(e){setSync('Storage blocked',true)}
+  render();
+  if(!Object.keys(lib).length)showSetup();
+})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body></html>
