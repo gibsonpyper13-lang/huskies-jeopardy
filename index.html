@@ -122,7 +122,7 @@ textarea{width:100%;min-height:3.2em;resize:vertical}
 #toast button{margin:.3rem 0 0 .5rem;background:var(--ink);color:var(--lime)}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 @media (max-width:640px){#scores{max-height:30vh}.team .sc{font-size:1.8rem}#title{font-size:1.35rem}}
-#top{padding-top:max(.5rem,env(safe-area-inset-top))}
+#top{padding-top:calc(.55rem + env(safe-area-inset-top,0px))}
 #setup{position:fixed;inset:0;z-index:50;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px}
 #setup .card{max-width:560px;background:var(--navy);border-radius:14px;padding:28px;line-height:1.45}
 #setup h2{font-family:var(--display);font-size:2rem;margin:0 0 .4em;color:var(--lime)}
