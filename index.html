@@ -74,7 +74,7 @@ textarea{width:100%;min-height:3.2em;resize:vertical}
 #scoreCtl{display:flex;flex-direction:column;justify-content:center;gap:.3rem}
 
 .ov{position:fixed;inset:0;background:var(--ink);z-index:10;display:flex;flex-direction:column;
-  padding-top:calc(.9rem + env(safe-area-inset-top,0px));padding-bottom:calc(.9rem + env(safe-area-inset-bottom,0px));
+  padding-top:calc(.9rem + var(--sat));padding-bottom:calc(.9rem + env(safe-area-inset-bottom,0px));
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .ovHead{display:flex;align-items:center;gap:1rem;font-family:var(--display);font-weight:800;font-size:1.5rem;text-transform:uppercase;flex-wrap:wrap}
 .ovHead .val{color:var(--lime)}
@@ -101,7 +101,7 @@ textarea{width:100%;min-height:3.2em;resize:vertical}
 .tapSound{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:1.3rem;z-index:2}
 
 #ed{position:fixed;inset:0;background:rgba(3,10,24,.88);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow:auto;
-  padding-top:calc(1.5rem + env(safe-area-inset-top,0px));padding-bottom:2rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  padding-top:calc(1.5rem + var(--sat));padding-bottom:2rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 #edBox{background:var(--navy);border:2px solid var(--lime);border-radius:14px;width:min(980px,100%);padding:1.1rem 1.2rem}
 #edBox h2{margin:.1rem 0 .8rem;font-family:var(--display);font-size:1.7rem;text-transform:uppercase}
 .row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin:.5rem 0}
@@ -122,7 +122,9 @@ textarea{width:100%;min-height:3.2em;resize:vertical}
 #toast button{margin:.3rem 0 0 .5rem;background:var(--ink);color:var(--lime)}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 @media (max-width:640px){#scores{max-height:30vh}.team .sc{font-size:1.8rem}#title{font-size:1.35rem}}
-#top{padding-top:calc(.55rem + env(safe-area-inset-top,0px))}
+:root{--sat:env(safe-area-inset-top,0px)}
+@media (display-mode: standalone){:root{--sat:max(env(safe-area-inset-top,0px),24px)}}
+#top{padding-top:calc(.55rem + var(--sat))}
 #setup{position:fixed;inset:0;z-index:50;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px}
 #setup .card{max-width:560px;background:var(--navy);border-radius:14px;padding:28px;line-height:1.45}
 #setup h2{font-family:var(--display);font-size:2rem;margin:0 0 .4em;color:var(--lime)}
